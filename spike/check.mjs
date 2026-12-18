@@ -161,6 +161,22 @@ async function consumer() {
     `## consumer (workflow_run of ${workflowRun.name} #${workflowRun.run_number}, ${workflowRun.event}), head ${headSha}, head repo ${workflowRun.head_repository.full_name}, pull_requests in payload: ${workflowRun.pull_requests.length}`,
   )
   await createCheck('Projections', headSha, env.SPIKE_CONCLUSION || 'failure')
+  log('### Patch the producer job’s check run from the consumer')
+  const jobs = await api('GET', `actions/runs/${workflowRun.id}/jobs`)
+  for (const job of jobs.json?.jobs ?? []) {
+    const checkRunId = job.check_run_url.split('/').pop()
+    log(`  - producer job ${job.name}: check run ${checkRunId}, conclusion ${job.conclusion}`)
+    await api('PATCH', `check-runs/${checkRunId}`, {
+      output: {
+        title: 'Producer job: output written by the workflow_run consumer',
+        summary: `Written by ${env.GITHUB_WORKFLOW} at ${new Date().toISOString()}.`,
+        annotations: annotations(0, 15, 'consumer-on-producer'),
+      },
+    })
+    await api('PATCH', `check-runs/${checkRunId}`, {conclusion: 'failure'})
+    const after = await api('GET', `check-runs/${checkRunId}`)
+    log(`  - after: conclusion ${after.json?.conclusion}, title ${after.json?.output?.title}, annotations ${after.json?.output?.annotations_count}`)
+  }
 }
 
 async function requestedAction() {
