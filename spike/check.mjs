@@ -161,6 +161,13 @@ async function consumer() {
     `## consumer (workflow_run of ${workflowRun.name} #${workflowRun.run_number}, ${workflowRun.event}), head ${headSha}, head repo ${workflowRun.head_repository.full_name}, pull_requests in payload: ${workflowRun.pull_requests.length}`,
   )
   await createCheck('Projections', headSha, env.SPIKE_CONCLUSION || 'failure')
+  log('### A commit status, for comparison')
+  await api('POST', `statuses/${headSha}`, {
+    state: 'failure',
+    context: 'Projections (status)',
+    description: '2 rules fail in services (commit status, for comparison)',
+    target_url: `${env.GITHUB_SERVER_URL}/${repo}/pulls`,
+  })
   log('### Patch the producer job’s check run from the consumer')
   const jobs = await api('GET', `actions/runs/${workflowRun.id}/jobs`)
   for (const job of jobs.json?.jobs ?? []) {

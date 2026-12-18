@@ -12,6 +12,7 @@ jobs:
       actions: read
       checks: write
       contents: read
+      statuses: write
     steps:
       - uses: actions/checkout@v4
         with:
